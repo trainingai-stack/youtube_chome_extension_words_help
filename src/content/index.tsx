@@ -23,18 +23,21 @@ const App: React.FC = () => {
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   // 初始位置会在检测到视频容器后设置
   const [containerPosition, setContainerPosition] = useState<{ left: string; top: string } | null>(null);
-  const [videoRect, setVideoRect] = useState<DOMRect | null>(null);
+  const [videoContainer, setVideoContainer] = useState<HTMLElement | null>(null);
 
   // 当检测到视频容器时，设置初始位置
   useEffect(() => {
-    if (videoRect && !containerPosition) {
-      // 初始位置：视频水平居中，底部向上 60px
+    if (videoContainer) {
+      const videoRect = videoContainer.getBoundingClientRect();
+      // 初始位置：视频区域底部向上 100px，靠左显示（避免被视频控件遮挡）
+      // 字幕容器宽度约为视频宽度的 80%，居中显示
+      const containerWidth = Math.min(videoRect.width * 0.8, 800);
       setContainerPosition({
-        left: `${videoRect.width / 2}px`,
-        top: `${videoRect.height - 60}px`
+        left: `${(videoRect.width - containerWidth) / 2}px`,
+        top: `${videoRect.height - 100}px`
       });
     }
-  }, [videoRect, containerPosition]);
+  }, [videoContainer]);
 
   // 加载用户数据
   useEffect(() => {
@@ -99,10 +102,10 @@ const App: React.FC = () => {
     const container = e.currentTarget as HTMLElement;
     const rect = container.getBoundingClientRect();
     
-    // 获取视频容器位置
-    const videoContainer = document.querySelector('.html5-video-container') as HTMLElement;
-    if (videoContainer) {
-      // 计算点击点相对于容器的偏移
+    // 获取视频容器
+    const vContainer = document.querySelector('.html5-video-container') as HTMLElement;
+    if (vContainer) {
+      // 计算点击点相对于字幕容器的偏移（用于拖动时保持相对位置）
       setDragOffset({
         x: e.clientX - rect.left,
         y: e.clientY - rect.top
@@ -115,20 +118,26 @@ const App: React.FC = () => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging) return;
       
-      const videoContainer = document.querySelector('.html5-video-container') as HTMLElement;
-      if (!videoContainer) return;
+      const vContainer = document.querySelector('.html5-video-container') as HTMLElement;
+      if (!vContainer) return;
       
-      const videoRect = videoContainer.getBoundingClientRect();
+      const videoRect = vContainer.getBoundingClientRect();
       
-      // 计算新位置（相对于视频容器）
+      // 计算新位置（鼠标位置 - 偏移量 - 视频容器左上角坐标）
+      // 字幕容器左上角 = 鼠标位置 - 点击时相对于字幕容器的偏移 - 视频容器在页面中的位置
       const newX = e.clientX - dragOffset.x - videoRect.left;
       const newY = e.clientY - dragOffset.y - videoRect.top;
       
-      // 限制在视频区域内
-      const maxX = videoRect.width - 200;
+      // 获取字幕容器实际尺寸（用于边界检测）
+      const subtitleContainer = document.querySelector('.subtitle-container') as HTMLElement;
+      const containerWidth = subtitleContainer?.offsetWidth || 400;
+      const containerHeight = subtitleContainer?.offsetHeight || 80;
+      
+      // 限制在视频区域内（字幕容器不能超出视频区域）
       const minX = 0;
-      const maxY = videoRect.height - 100;
-      const minY = 0;
+      const maxX = videoRect.width - containerWidth;
+      const minY = 20;  // 顶部至少留20px边距
+      const maxY = videoRect.height - containerHeight - 20;  // 底部至少留20px边距
       
       const constrainedX = Math.max(minX, Math.min(maxX, newX));
       const constrainedY = Math.max(minY, Math.min(maxY, newY));
@@ -188,36 +197,55 @@ const App: React.FC = () => {
       }
     };
 
-    // 获取视频容器位置
-    const updateVideoRect = () => {
-      const videoContainer = document.querySelector('.html5-video-container') as HTMLElement;
-      if (videoContainer) {
-        setVideoRect(videoContainer.getBoundingClientRect());
+    // 更新视频容器引用
+    const updateVideoContainer = () => {
+      const vContainer = document.querySelector('.html5-video-container') as HTMLElement;
+      if (vContainer) {
+        // 确保视频容器有定位上下文
+        if (getComputedStyle(vContainer).position !== 'relative') {
+          vContainer.style.position = 'relative';
+        }
+        setVideoContainer(vContainer);
+        // 确保字幕容器挂载到视频容器下
+        const rootContainer = document.getElementById('youtube-subtitle-learning-root');
+        if (rootContainer && !vContainer.contains(rootContainer)) {
+          vContainer.appendChild(rootContainer);
+          // 重置样式以确保正确定位 - 使用 absolute 上下文
+          rootContainer.style.cssText = `
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+            z-index: 1000 !important;
+            pointer-events: none;
+          `;
+        }
       }
     };
 
     // 等待页面加载
     const interval = setInterval(() => {
       checkCaptions();
-      updateVideoRect();
+      updateVideoContainer();
     }, 1000);
     
     // 页面导航时重新检查
     document.addEventListener('yt-navigate-finish', () => {
       checkCaptions();
-      updateVideoRect();
+      updateVideoContainer();
     });
     
     // 窗口大小变化时更新
-    window.addEventListener('resize', updateVideoRect);
-    window.addEventListener('scroll', updateVideoRect);
+    window.addEventListener('resize', updateVideoContainer);
+    window.addEventListener('scroll', updateVideoContainer);
     
     return () => {
       clearInterval(interval);
       observer.disconnect();
       document.removeEventListener('yt-navigate-finish', checkCaptions);
-      window.removeEventListener('resize', updateVideoRect);
-      window.removeEventListener('scroll', updateVideoRect);
+      window.removeEventListener('resize', updateVideoContainer);
+      window.removeEventListener('scroll', updateVideoContainer);
     };
   }, [processSubtitles]);
 
@@ -378,8 +406,8 @@ const initApp = () => {
     position: fixed;
     top: 0;
     left: 0;
-    width: 0;
-    height: 0;
+    width: 100%;
+    height: 100%;
     z-index: 9998;
     pointer-events: none;
   `;
