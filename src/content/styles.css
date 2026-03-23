@@ -28,6 +28,10 @@
   backdrop-filter: blur(4px) !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
   transition: box-shadow 0.2s ease !important;
+  transform: translateX(-50%) !important;
+  max-width: 95vw !important;
+  min-width: 200px !important;
+  width: max-content !important;
 }
 
 .subtitle-container:hover {
@@ -42,6 +46,7 @@
   gap: 8px !important;
   margin-bottom: 12px !important;
   line-height: 1.6 !important;
+  width: 100% !important;
 }
 
 .subtitle-line:last-child {

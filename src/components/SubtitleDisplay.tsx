@@ -90,10 +90,9 @@ const SubtitleDisplay: React.FC<SubtitleDisplayProps> = ({
       className={`subtitle-container ${isDragging ? 'dragging' : ''}`}
       onMouseDown={onMouseDown}
       style={{
-        position: 'fixed',
+        position: 'absolute',
         left: position.left,
         top: position.top,
-        transform: 'translate(-50%, -100%)',
         zIndex: 9999,
       }}
     >
