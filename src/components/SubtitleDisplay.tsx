@@ -37,6 +37,15 @@ const SubtitleWord: React.FC<SubtitleWordProps> = ({ word, onWordClick, onWordRi
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       title={word.isKnown ? '已知单词' : (word.isPriority ? '高频词 - 点击学习' : '未知单词')}
+      style={{
+        cursor: 'pointer',
+        padding: '4px 8px',
+        borderRadius: '4px',
+        fontSize: '20px',
+        fontWeight: 500,
+        display: 'inline-block',
+        whiteSpace: 'pre',
+      }}
     >
       {word.word}
     </span>
@@ -51,7 +60,18 @@ interface SubtitleLineProps {
 
 const SubtitleLine: React.FC<SubtitleLineProps> = ({ words, onWordClick, onWordRightClick }) => {
   return (
-    <div className="subtitle-line">
+    <div 
+      className="subtitle-line"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: '4px',
+        marginBottom: '8px',
+        lineHeight: '1.6',
+        flexDirection: 'row',
+      }}
+    >
       {words.map((word, index) => (
         <SubtitleWord
           key={`${word.word}-${index}`}
@@ -90,11 +110,21 @@ const SubtitleDisplay: React.FC<SubtitleDisplayProps> = ({
       className={`subtitle-container ${isDragging ? 'dragging' : ''}`}
       onMouseDown={onMouseDown}
       style={{
-        position: 'fixed',
+        position: 'absolute',
         left: position.left,
         top: position.top,
-        transform: 'translate(-50%, -100%)',
+        transform: 'translate(-50%, 0)',
         zIndex: 9999,
+        background: 'rgba(0, 0, 0, 0.85)',
+        padding: '16px 24px',
+        borderRadius: '8px',
+        cursor: 'move',
+        pointerEvents: 'auto',
+        userSelect: 'none',
+        backdropFilter: 'blur(4px)',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)',
+        display: 'block',
+        boxSizing: 'border-box',
       }}
     >
       {subtitles.map((lineWords, lineIndex) => (
