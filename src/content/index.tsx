@@ -20,7 +20,7 @@ const App: React.FC = () => {
   
   // 拖动相关状态
   const [isDragging, setIsDragging] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [dragStart, setDragStart] = useState({ mouseX: 0, mouseY: 0, posX: 0, posY: 0 });
   // 初始位置会在检测到视频容器后设置
   const [containerPosition, setContainerPosition] = useState<{ left: string; top: string } | null>(null);
   const [videoRect, setVideoRect] = useState<DOMRect | null>(null);
@@ -28,10 +28,10 @@ const App: React.FC = () => {
   // 当检测到视频容器时，设置初始位置
   useEffect(() => {
     if (videoRect && !containerPosition) {
-      // 初始位置：视频水平居中，底部向上 60px
+      // 初始位置：视频水平居中，底部边缘（视频下方）
       setContainerPosition({
         left: `${videoRect.width / 2}px`,
-        top: `${videoRect.height - 60}px`
+        top: `${videoRect.height}px`
       });
     }
   }, [videoRect, containerPosition]);
@@ -95,39 +95,41 @@ const App: React.FC = () => {
   // 处理拖动开始
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return; // 只响应左键
-    setIsDragging(true);
-    const container = e.currentTarget as HTMLElement;
-    const rect = container.getBoundingClientRect();
+    e.preventDefault();
+    e.stopPropagation();
     
-    // 获取视频容器位置
-    const videoContainer = document.querySelector('.html5-video-container') as HTMLElement;
-    if (videoContainer) {
-      // 计算点击点相对于容器的偏移
-      setDragOffset({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top
-      });
-    }
-  }, []);
+    if (!containerPosition) return;
+    
+    // 记录拖动开始时的鼠标位置和字幕位置
+    const currentPosX = parseFloat(containerPosition.left);
+    const currentPosY = parseFloat(containerPosition.top);
+    
+    setDragStart({
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      posX: currentPosX,
+      posY: currentPosY
+    });
+    setIsDragging(true);
+  }, [containerPosition]);
 
   // 处理拖动移动
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
-      if (!isDragging) return;
+      if (!isDragging || !videoRect) return;
       
-      const videoContainer = document.querySelector('.html5-video-container') as HTMLElement;
-      if (!videoContainer) return;
+      // 计算鼠标移动的增量
+      const deltaX = e.clientX - dragStart.mouseX;
+      const deltaY = e.clientY - dragStart.mouseY;
       
-      const videoRect = videoContainer.getBoundingClientRect();
+      // 计算新位置
+      const newX = dragStart.posX + deltaX;
+      const newY = dragStart.posY + deltaY;
       
-      // 计算新位置（相对于视频容器）
-      const newX = e.clientX - dragOffset.x - videoRect.left;
-      const newY = e.clientY - dragOffset.y - videoRect.top;
-      
-      // 限制在视频区域内
-      const maxX = videoRect.width - 200;
-      const minX = 0;
-      const maxY = videoRect.height - 100;
+      // 限制移动范围
+      const maxX = videoRect.width - 50;
+      const minX = 50;
+      const maxY = videoRect.height + 300;
       const minY = 0;
       
       const constrainedX = Math.max(minX, Math.min(maxX, newX));
@@ -152,7 +154,7 @@ const App: React.FC = () => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isDragging, dragOffset]);
+  }, [isDragging, dragStart, videoRect]);
 
   // 监控字幕变化
   useEffect(() => {
