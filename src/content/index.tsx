@@ -28,10 +28,10 @@ const App: React.FC = () => {
   // 当检测到视频容器时，设置初始位置
   useEffect(() => {
     if (videoRect && !containerPosition) {
-      // 初始位置：视频水平居中，底部向上 60px
+      // 初始位置：视频水平居中，视频底部下方 20px
       setContainerPosition({
         left: `${videoRect.width / 2}px`,
-        top: `${videoRect.height - 60}px`
+        top: `${videoRect.height + 20}px`
       });
     }
   }, [videoRect, containerPosition]);
@@ -124,14 +124,12 @@ const App: React.FC = () => {
       const newX = e.clientX - dragOffset.x - videoRect.left;
       const newY = e.clientY - dragOffset.y - videoRect.top;
       
-      // 限制在视频区域内
-      const maxX = videoRect.width - 200;
+      // 限制在视频区域内（允许超出视频底部，但不限制在视频区域内）
       const minX = 0;
-      const maxY = videoRect.height - 100;
       const minY = 0;
       
-      const constrainedX = Math.max(minX, Math.min(maxX, newX));
-      const constrainedY = Math.max(minY, Math.min(maxY, newY));
+      const constrainedX = Math.max(minX, newX);
+      const constrainedY = Math.max(minY, newY);
       
       setContainerPosition({
         left: `${constrainedX}px`,
